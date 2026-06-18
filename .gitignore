@@ -1,4 +1,5 @@
 output/
+outputs_nefl*/
 .data/
 dummy/
 .vscode/

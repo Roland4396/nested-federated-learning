@@ -89,6 +89,7 @@ class EncoderBlock(nn.Module):
         self.ln_1 = norm_layer(hidden_dim)
         self.self_attention = nn.MultiheadAttention(hidden_dim, num_heads, dropout=attention_dropout, batch_first=True)
         self.dropout = nn.Dropout(dropout)
+        self.skip_block = (not learnable_step and step_size == 0)
 
         # MLP block
         self.ln_2 = norm_layer(hidden_dim)
@@ -110,6 +111,9 @@ class EncoderBlock(nn.Module):
 
     def forward(self, input: torch.Tensor):
         torch._assert(input.dim() == 3, f"Expected (batch_size, seq_length, hidden_dim) got {input.shape}")
+        if self.skip_block:
+            return input
+
         x = self.ln_1(input)
         x, _ = self.self_attention(query=x, key=x, value=x, need_weights=False)
         x = self.dropout(x)
@@ -186,12 +190,14 @@ class VisionTransformer(nn.Module):
         super().__init__()
         _log_api_usage_once(self)
         torch._assert(image_size % patch_size == 0, "Input shape indivisible by patch size!")
+        mlp_ratio = mlp_dim / hidden_dim
         hidden_dim = math.ceil(hidden_dim*width_ratio/num_heads)*num_heads # custom
+        mlp_dim = int(round(hidden_dim * mlp_ratio))
         
         self.image_size = image_size
         self.patch_size = patch_size
         self.hidden_dim = hidden_dim
-        self.mlp_dim = hidden_dim*4
+        self.mlp_dim = mlp_dim
         self.attention_dropout = attention_dropout
         self.dropout = dropout
         self.num_classes = num_classes
@@ -407,6 +413,21 @@ def my_vit_b_16(*, weights: Optional[ViT_B_16_Weights] = None, progress: bool = 
         hidden_dim=768,
         mlp_dim=3072,
         weights=weights,
+        progress=progress,
+        **kwargs,
+    )
+
+
+@register_model()
+def my_vit_s_16(*, progress: bool = True, **kwargs: Any) -> VisionTransformer:
+    """Constructs a local ViT-Small/16 used by the aligned NeFL baseline."""
+    return _vision_transformer(
+        patch_size=16,
+        num_layers=12,
+        num_heads=6,
+        hidden_dim=384,
+        mlp_dim=1536,
+        weights=None,
         progress=progress,
         **kwargs,
     )

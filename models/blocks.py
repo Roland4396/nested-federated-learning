@@ -209,6 +209,7 @@ class BasicBlockM(nn.Module):  # NeFL - step_size learnable
         self.conv2 = nn.Conv2d(planes, planes, kernel_size=3,
                                stride=1, padding=1, bias=False)
         self.bn2 = nn.BatchNorm2d(planes)
+        self.skip_block = (step_size == 0)
         
         if step_size:
             self.step_size = nn.Parameter(torch.ones(1, requires_grad=True)*step_size)
@@ -231,6 +232,8 @@ class BasicBlockM(nn.Module):  # NeFL - step_size learnable
                 )
 
     def forward(self, x):
+        if self.skip_block:
+            return x
         out = F.relu(self.bn1(self.conv1(x)))
         out = self.step_size*self.bn2(self.conv2(out))
         out += self.downsample(x)
